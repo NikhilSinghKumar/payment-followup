@@ -360,98 +360,6 @@ export async function getCreditNoteById(id) {
   };
 }
 
-export async function issueCreditNote(_prevState, formData) {
-  let auth;
-  try {
-    auth = await getAuthorizedCompany();
-  } catch {
-    return { success: false, message: "Unauthorized. Please sign in again." };
-  }
-
-  const id = Number(formData.get("creditNoteId"));
-  if (!Number.isInteger(id) || id <= 0) {
-    return { success: false, message: "Invalid credit note." };
-  }
-
-  try {
-    await db.transaction(async (tx) => {
-      const [note] = await tx
-        .select({
-          id: creditNotes.id,
-          status: creditNotes.status,
-          totalAmount: creditNotes.totalAmount,
-        })
-        .from(creditNotes)
-        .where(
-          and(
-            eq(creditNotes.id, id),
-            eq(creditNotes.companyId, auth.companyId),
-            isNull(creditNotes.deletedAt),
-          ),
-        )
-        .limit(1);
-
-      if (!note) throw new Error("NOT_FOUND");
-      if (note.status !== "draft") throw new Error("NOT_DRAFT");
-
-      const allocationRows = await tx
-        .select({ allocatedAmount: creditNoteAllocations.allocatedAmount })
-        .from(creditNoteAllocations)
-        .where(
-          and(
-            eq(creditNoteAllocations.creditNoteId, id),
-            isNull(creditNoteAllocations.deletedAt),
-          ),
-        );
-      const allocated = allocationRows.reduce(
-        (total, row) => total + Number(row.allocatedAmount || 0),
-        0,
-      );
-      const total = Number(note.totalAmount || 0);
-      if (allocated > total + 0.005) throw new Error("OVER_ALLOCATED");
-
-      const status =
-        allocated <= 0
-          ? "issued"
-          : allocated + 0.005 >= total
-            ? "applied"
-            : "partially_applied";
-      await tx
-        .update(creditNotes)
-        .set({ status, issuedAt: new Date(), updatedAt: new Date() })
-        .where(
-          and(
-            eq(creditNotes.id, id),
-            eq(creditNotes.companyId, auth.companyId),
-          ),
-        );
-    });
-
-    revalidatePath("/credit-notes");
-    revalidatePath(`/credit-notes/${id}`);
-    revalidatePath("/invoices");
-    revalidatePath("/clients");
-    return {
-      success: true,
-      message:
-        "Credit note issued successfully. It is now eligible to affect Net Receivable.",
-    };
-  } catch (error) {
-    const messages = {
-      NOT_FOUND: "Credit note not found in your company.",
-      NOT_DRAFT: "Only draft credit notes can be issued.",
-      OVER_ALLOCATED: "The allocation total exceeds the credit note amount.",
-    };
-    if (messages[error?.message])
-      return { success: false, message: messages[error.message] };
-    console.error("Issue Credit Note Error:", error);
-    return {
-      success: false,
-      message: "Failed to issue the credit note. Please try again.",
-    };
-  }
-}
-
 export async function voidCreditNote(_prevState, formData) {
   let auth;
   try {
@@ -554,7 +462,7 @@ export async function getCreditNoteAllocationData(id) {
     )
     .limit(1);
 
-  if (!note || note.status === "void") return null;
+  if (!note || note.status === "void" || note.status === "draft") return null;
 
   const [invoiceRows, otherAllocationRows] = await Promise.all([
     db
@@ -739,6 +647,7 @@ export async function saveCreditNoteAllocation(_prevState, formData) {
         .limit(1);
 
       if (!note) throw new Error("NOTE_NOT_FOUND");
+      if (note.status === "draft") throw new Error("LEGACY_DRAFT");
       if (note.status === "void") throw new Error("NOTE_VOID");
 
       const [invoice] = await tx
@@ -863,6 +772,8 @@ export async function saveCreditNoteAllocation(_prevState, formData) {
     const messages = {
       NOTE_NOT_FOUND: "Credit note not found in your company.",
       NOTE_VOID: "A void credit note cannot be allocated.",
+      LEGACY_DRAFT:
+        "This is a legacy draft record. Create a new credit note to issue it under the current workflow.",
       INVOICE_INVALID:
         "Choose an invoice belonging to the same client and company.",
       NOTE_CAPACITY:
@@ -913,6 +824,7 @@ export async function removeCreditNoteAllocation(_prevState, formData) {
         )
         .limit(1);
       if (!note) throw new Error("NOTE_NOT_FOUND");
+      if (note.status === "draft") throw new Error("LEGACY_DRAFT");
       if (note.status === "void") throw new Error("NOTE_VOID");
 
       const [allocation] = await tx
@@ -949,6 +861,8 @@ export async function removeCreditNoteAllocation(_prevState, formData) {
     const messages = {
       NOTE_NOT_FOUND: "Credit note not found in your company.",
       NOTE_VOID: "A void credit note cannot be changed.",
+      LEGACY_DRAFT:
+        "This is a legacy draft record and its allocations cannot be changed. Create a new credit note under the current workflow.",
       ALLOCATION_NOT_FOUND: "This invoice allocation no longer exists.",
     };
     if (messages[error?.message])

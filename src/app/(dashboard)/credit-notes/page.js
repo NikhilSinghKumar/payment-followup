@@ -20,7 +20,7 @@ const statusStyles = {
 };
 
 const formatStatus = (status) =>
-  String(status || "draft")
+  String(status || "issued")
     .replaceAll("_", " ")
     .replace(/\b\w/g, (c) => c.toUpperCase());
 
@@ -59,9 +59,9 @@ export default async function CreditNotesPage() {
               No credit notes yet
             </h3>
             <p className="mx-auto mt-1 max-w-md text-sm text-zinc-500">
-              Create a credit note to record a client adjustment. New credit
-              notes are saved as drafts and do not affect receivables until
-              issued.
+              Create and issue a credit note in one step. You can allocate it to
+              an invoice immediately or keep the amount as unapplied client
+              credit.
             </p>
             <Link
               href="/credit-notes/new"
@@ -116,7 +116,7 @@ export default async function CreditNotesPage() {
                     </td>
                     <td className="whitespace-nowrap px-5 py-4">
                       <span
-                        className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${statusStyles[note.status] || statusStyles.draft}`}
+                        className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${statusStyles[note.status] || statusStyles.issued}`}
                       >
                         {formatStatus(note.status)}
                       </span>
