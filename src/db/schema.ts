@@ -1079,7 +1079,7 @@ export const creditNotes = pgTable(
 
     status: text("status").$type<
       "draft" | "issued" | "partially_applied" | "applied" | "void"
-    >().notNull().default("draft"),
+    >().notNull().default("issued"),
 
     createdBy: integer("created_by").references(() => users.id),
     issuedAt: timestamp("issued_at", { withTimezone: true }),
