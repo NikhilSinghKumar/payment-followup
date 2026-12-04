@@ -44,6 +44,10 @@ export function enrichInvoice(invoice) {
     Number(invoice?.deductionAmount || 0) + Number(invoice?.otherCharges || 0);
   const netBilled = Math.max(0, grossInvoiceAmount - deductions);
   const paid = Number(invoice?.paidAmount ?? invoice?.paid ?? 0);
+  const creditNoteAllocatedAmount = Math.max(
+    0,
+    Number(invoice?.creditNoteAllocatedAmount ?? 0),
+  );
 
   // Statutory Net Payable: what client owes after TDS deduction (before cash payments)
   const statutoryNetPayable = isOpening
@@ -57,13 +61,18 @@ export function enrichInvoice(invoice) {
   // Remaining Net Payable to be paid via cash/bank payment
   const netPayableDue = Math.max(
     0,
-    Number((statutoryNetPayable - paid).toFixed(2)),
+    Number((statutoryNetPayable - paid - creditNoteAllocatedAmount).toFixed(2)),
   );
 
-  // Total Outstanding on the invoice: Outstanding = Net payable + TDS (if unverified)
+  // Applied credit notes reduce the invoice receivable just like a settlement,
+  // but remain separately identified from cash payments.
+  const adjustedNetBilled = Math.max(
+    0,
+    Number((netBilled - creditNoteAllocatedAmount).toFixed(2)),
+  );
   const totalOutstanding = Math.max(
     0,
-    Number((netBilled - paid - verifiedTds).toFixed(2)),
+    Number((adjustedNetBilled - paid - verifiedTds).toFixed(2)),
   );
 
   return {
@@ -76,9 +85,10 @@ export function enrichInvoice(invoice) {
     netPayableAmount: statutoryNetPayable,
     netPayableDue,
     totalOutstanding,
+    creditNoteAllocatedAmount,
 
     ...calculateInvoiceStatus({
-      netPayable: netBilled,
+      netPayable: adjustedNetBilled,
       paid,
       verifiedTds,
       dueDate: invoice?.dueDate,

@@ -1,5 +1,11 @@
 import { db } from "@/db";
-import { invoices, invoiceAwbs, payments } from "@/db/schema";
+import {
+  invoices,
+  invoiceAwbs,
+  payments,
+  creditNotes,
+  creditNoteAllocations,
+} from "@/db/schema";
 import { and, eq, isNull, sql, count, desc } from "drizzle-orm";
 import { enrichInvoices } from "@/lib/invoice-summary";
 
@@ -38,7 +44,14 @@ export function calculateClientSummary(invoices, paymentsReceived = 0) {
       ? Number(paymentsReceived)
       : totalAllocated;
 
-  const netOutstanding = Math.max(totalNetPayable - payments, 0);
+  const totalAllocatedCreditNotes = invoiceList.reduce(
+    (sum, inv) => sum + Number(inv.creditNoteAllocatedAmount || 0),
+    0,
+  );
+  const netOutstanding = Math.max(
+    totalNetPayable - payments - totalAllocatedCreditNotes,
+    0,
+  );
 
   const totalOutstanding = invoiceList.reduce(
     (sum, inv) => sum + Number(inv.due || 0),
@@ -70,6 +83,7 @@ export function calculateClientSummary(invoices, paymentsReceived = 0) {
     netPayableAmount: totalNetPayable,
     totalPaidAmount: totalAllocated,
     totalAllocated,
+    totalAllocatedCreditNotes,
     totalVerifiedTds,
     totalPendingTds,
     totalTds: totalVerifiedTds + totalPendingTds,
@@ -126,6 +140,29 @@ export async function fetchClientFinancialSummary(clientId, companyId = null) {
   }
 
   // 1. Subquery for AWB counts
+  const creditNoteAllocationsByInvoice = db
+    .select({
+      invoiceId: creditNoteAllocations.invoiceId,
+      allocatedAmount:
+        sql`COALESCE(SUM(${creditNoteAllocations.allocatedAmount}), 0)`
+          .mapWith(Number)
+          .as("allocated_amount"),
+    })
+    .from(creditNoteAllocations)
+    .innerJoin(
+      creditNotes,
+      eq(creditNotes.id, creditNoteAllocations.creditNoteId),
+    )
+    .where(
+      and(
+        isNull(creditNoteAllocations.deletedAt),
+        isNull(creditNotes.deletedAt),
+        sql`${creditNotes.status} NOT IN ('draft', 'void')`,
+      ),
+    )
+    .groupBy(creditNoteAllocations.invoiceId)
+    .as("credit_note_allocations_by_invoice");
+
   const awbCounts = db
     .select({
       invoiceId: invoiceAwbs.invoiceId,
@@ -152,6 +189,10 @@ export async function fetchClientFinancialSummary(clientId, companyId = null) {
       tdsApplicableUsed: invoices.tdsApplicableUsed,
       tdsRateUsed: invoices.tdsRateUsed,
       outstandingAmount: invoices.outstandingAmount,
+      creditNoteAllocatedAmount:
+        sql`COALESCE(${creditNoteAllocationsByInvoice.allocatedAmount}, 0)`.mapWith(
+          Number,
+        ),
       status: invoices.status,
       dueDate: invoices.dueDate,
       isOpeningBalance: invoices.isOpeningBalance,
@@ -159,6 +200,10 @@ export async function fetchClientFinancialSummary(clientId, companyId = null) {
     })
     .from(invoices)
     .leftJoin(awbCounts, eq(awbCounts.invoiceId, invoices.id))
+    .leftJoin(
+      creditNoteAllocationsByInvoice,
+      eq(creditNoteAllocationsByInvoice.invoiceId, invoices.id),
+    )
     .where(
       and(
         eq(invoices.clientId, parsedClientId),
@@ -222,6 +267,11 @@ export async function fetchClientFinancialSummary(clientId, companyId = null) {
     0,
   );
 
+  const totalAllocatedCreditNotes = normalizedInvoiceData.reduce(
+    (sum, item) => sum + Number(item.creditNoteAllocatedAmount || 0),
+    0,
+  );
+
   // Unallocated payment funds currently held on account
   const onAccountAmount = Math.max(paymentsReceived - totalAllocated, 0);
 
@@ -240,7 +290,14 @@ export async function fetchClientFinancialSummary(clientId, companyId = null) {
   // If payment is not done, total outstanding is the net invoice amount (not net receivable/payable).
   const netOutstanding = Math.max(
     0,
-    Number((totalAmount - paymentsReceived - totalVerifiedTds).toFixed(2)),
+    Number(
+      (
+        totalAmount -
+        paymentsReceived -
+        totalVerifiedTds -
+        totalAllocatedCreditNotes
+      ).toFixed(2),
+    ),
   );
 
   // True Credit Balance = Only when client payments received + verified TDS exceed total invoice amount
@@ -257,6 +314,7 @@ export async function fetchClientFinancialSummary(clientId, companyId = null) {
     netPayableAmount: totalNetPayable,
     totalPaidAmount: totalAllocated,
     totalAllocated,
+    totalAllocatedCreditNotes,
     totalVerifiedTds,
     totalPendingTds,
     totalTds: totalVerifiedTds + totalPendingTds,

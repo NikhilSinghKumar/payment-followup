@@ -10,7 +10,7 @@ export default function ClientInvoicesTab({ clientId, invoices = [] }) {
     <div className="space-y-4">
       <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">
         <div className="overflow-x-auto [scrollbar-width:thin]">
-          <table className="w-full min-w-[760px] table-auto border-collapse">
+          <table className="w-full min-w-[860px] table-auto border-collapse">
             {/* TABLE HEADER */}
             <thead>
               <tr className="border-b border-zinc-200 bg-zinc-100 text-left text-xs font-semibold uppercase tracking-wide text-zinc-600">
@@ -23,6 +23,9 @@ export default function ClientInvoicesTab({ clientId, invoices = [] }) {
                   Net Payable
                 </th>
                 <th className="whitespace-nowrap px-3 py-3 text-right">Paid</th>
+                <th className="whitespace-nowrap px-3 py-3 text-right">
+                  Credit Note
+                </th>
                 <th className="whitespace-nowrap px-3 py-3 text-right">TDS</th>
                 <th className="whitespace-nowrap px-3 py-3 text-right">
                   Outstanding
@@ -41,7 +44,7 @@ export default function ClientInvoicesTab({ clientId, invoices = [] }) {
               {invoices.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={9}
+                    colSpan={10}
                     className="p-10 text-center text-sm text-zinc-500"
                   >
                     No invoices found.
@@ -54,7 +57,15 @@ export default function ClientInvoicesTab({ clientId, invoices = [] }) {
                     String(invoice.invoiceNumber || "")
                       .toUpperCase()
                       .startsWith("OPENING");
-                  const outstanding = Number(invoice.outstandingAmount || 0);
+                  // Use the normalized outstanding calculated by enrichInvoices.
+                  // The database outstandingAmount may be stale because credit note
+                  // allocations are applied at read time in this stage.
+                  const outstanding = Number(
+                    invoice.due ??
+                      invoice.totalOutstanding ??
+                      invoice.outstandingAmount ??
+                      0,
+                  );
                   const tdsVal = isOpening
                     ? 0
                     : Number(
@@ -123,6 +134,18 @@ export default function ClientInvoicesTab({ clientId, invoices = [] }) {
                           className="block"
                         >
                           {formatCurrency(invoice.paidAmount || 0)}
+                        </Link>
+                      </td>
+
+                      {/* Credit Note Allocated */}
+                      <td className="whitespace-nowrap px-3 py-3 text-right text-violet-700">
+                        <Link
+                          href={`/invoices/${invoice.id}`}
+                          className="block"
+                        >
+                          {formatCurrency(
+                            invoice.creditNoteAllocatedAmount || 0,
+                          )}
                         </Link>
                       </td>
 

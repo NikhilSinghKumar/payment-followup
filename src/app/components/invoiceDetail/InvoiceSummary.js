@@ -13,6 +13,7 @@ export default function InvoiceSummary({ data }) {
   const invoiceAmount = Number(data.invoiceAmount || 0);
   const netPayable = Number(data.netPayableAmount || 0);
   const paid = Number(data.paid || 0);
+  const creditNoteAllocated = Number(data.creditNoteAllocatedAmount || 0);
   const due = Number(data.due || 0);
   const isOverdue = Boolean(data.isOverdue || data.status === "overdue");
 
@@ -84,7 +85,7 @@ export default function InvoiceSummary({ data }) {
       </div>
 
       {/* COMPACT METRICS STRIP: SLEEK, UNCLUTTERED SINGLE ROW */}
-      <div className="mt-2 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5">
+      <div className="mt-2 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-1.5">
         {/* 1. Invoice Amount */}
         <div className="rounded-lg border border-zinc-100 bg-zinc-50/70 px-2.5 py-1.5 min-w-0">
           <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 truncate">
@@ -126,7 +127,20 @@ export default function InvoiceSummary({ data }) {
           </div>
         </div>
 
-        {/* 4. TDS */}
+        {/* 4. Credit Note Allocated */}
+        <div className="rounded-lg border border-violet-100 bg-violet-50/60 px-2.5 py-1.5 min-w-0">
+          <div className="text-[10px] font-semibold uppercase tracking-wider text-violet-600 truncate">
+            Credit Note
+          </div>
+          <div
+            className="text-xs sm:text-sm font-bold tracking-tight text-violet-700 truncate mt-0.5"
+            title={formatMoney(creditNoteAllocated)}
+          >
+            {formatMoney(creditNoteAllocated)}
+          </div>
+        </div>
+
+        {/* 5. TDS */}
         {!isOpening ? (
           <div className="rounded-lg border border-zinc-100 bg-zinc-50/70 px-2.5 py-1.5 min-w-0">
             <div className="flex items-center justify-between gap-1">

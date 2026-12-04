@@ -11,6 +11,8 @@ import {
   followups,
   followupInvoices,
   notificationLogs,
+  creditNotes,
+  creditNoteAllocations,
 } from "@/db/schema";
 import { revalidatePath } from "next/cache";
 import { calculateInvoiceStatus } from "@/lib/invoice-status";
@@ -32,6 +34,8 @@ export async function getInvoiceSummary(id) {
   const invoiceResult = await db
     .select({
       companyCode: clients.companyCode,
+      companyId: invoices.companyId,
+      clientId: invoices.clientId,
       id: invoices.id,
       invoiceDate: invoices.invoiceDate,
       invoiceNumber: invoices.invoiceNumber,
@@ -119,6 +123,31 @@ export async function getInvoiceSummary(id) {
 
   const totalPaid = Number(paymentResult[0]?.total || 0);
 
+  // Active allocations from issued credit notes reduce this invoice's receivable.
+  // Draft/void/deleted credit notes and deleted allocation rows are excluded.
+  const creditNoteAllocationResult = await db
+    .select({
+      total: sql`COALESCE(SUM(${creditNoteAllocations.allocatedAmount}), 0)`,
+    })
+    .from(creditNoteAllocations)
+    .innerJoin(
+      creditNotes,
+      eq(creditNotes.id, creditNoteAllocations.creditNoteId),
+    )
+    .where(
+      and(
+        eq(creditNoteAllocations.invoiceId, id),
+        eq(creditNotes.companyId, invoice.companyId),
+        eq(creditNotes.clientId, invoice.clientId),
+        isNull(creditNoteAllocations.deletedAt),
+        isNull(creditNotes.deletedAt),
+        sql`${creditNotes.status} NOT IN ('draft', 'void')`,
+      ),
+    );
+  const creditNoteAllocatedAmount = Number(
+    creditNoteAllocationResult[0]?.total || 0,
+  );
+
   const tdsDeducted = Number(
     invoice.tdsDeductedAmount !== null &&
       invoice.tdsDeductedAmount !== undefined &&
@@ -134,9 +163,13 @@ export async function getInvoiceSummary(id) {
   const deductions =
     Number(invoice.deductionAmount || 0) + Number(invoice.otherCharges || 0);
   const netBilled = Math.max(0, grossInvoiceAmount - deductions);
+  const adjustedNetBilled = Math.max(
+    0,
+    Number((netBilled - creditNoteAllocatedAmount).toFixed(2)),
+  );
 
   const paymentSummary = calculateInvoiceStatus({
-    netPayable: netBilled,
+    netPayable: adjustedNetBilled,
     paid: totalPaid,
     verifiedTds,
     dueDate: invoice.dueDate,
@@ -153,6 +186,7 @@ export async function getInvoiceSummary(id) {
     isTdsVerified,
     verifiedTds,
     pendingTds,
+    creditNoteAllocatedAmount,
     ...paymentSummary,
   };
 }

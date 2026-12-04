@@ -198,6 +198,56 @@ export async function createCreditNote(_prevState, formData) {
 
   try {
     const result = await db.transaction(async (tx) => {
+      // Lock the selected invoice while calculating allocation capacity. This
+      // prevents concurrent credit-note creation from allocating beyond the
+      // same invoice's available outstanding.
+      let lockedInvoice = null;
+      let allocatedByOtherCreditNotes = 0;
+
+      if (selectedInvoice) {
+        const [invoice] = await tx
+          .select({
+            id: invoices.id,
+            outstandingAmount: invoices.outstandingAmount,
+          })
+          .from(invoices)
+          .where(
+            and(
+              eq(invoices.id, selectedInvoice.id),
+              eq(invoices.clientId, clientId),
+              eq(invoices.companyId, companyId),
+              isNull(invoices.deletedAt),
+            ),
+          )
+          .for("update")
+          .limit(1);
+
+        if (!invoice) throw new Error("INVOICE_INVALID");
+        lockedInvoice = invoice;
+
+        const [allocationTotals] = await tx
+          .select({
+            total: sql`coalesce(sum(${creditNoteAllocations.allocatedAmount}), 0)`,
+          })
+          .from(creditNoteAllocations)
+          .innerJoin(
+            creditNotes,
+            eq(creditNoteAllocations.creditNoteId, creditNotes.id),
+          )
+          .where(
+            and(
+              eq(creditNoteAllocations.invoiceId, lockedInvoice.id),
+              eq(creditNotes.companyId, companyId),
+              ne(creditNotes.status, "draft"),
+              ne(creditNotes.status, "void"),
+              isNull(creditNotes.deletedAt),
+              isNull(creditNoteAllocations.deletedAt),
+            ),
+          );
+
+        allocatedByOtherCreditNotes = Number(allocationTotals?.total || 0);
+      }
+
       // Create and issue in one transaction so failures roll back the operation.
       const [created] = await tx
         .insert(creditNotes)
@@ -220,18 +270,22 @@ export async function createCreditNote(_prevState, formData) {
 
       let allocatedAmount = 0;
 
-      // Allocate up to the invoice's current outstanding. Any excess remains
-      // as unapplied client credit.
-      if (selectedInvoice) {
+      // Only the capacity left after other active credit-note allocations can
+      // be applied. Any excess remains as unapplied client credit.
+      if (lockedInvoice) {
         const invoiceOutstanding = Math.max(
           0,
-          Number(selectedInvoice.outstandingAmount || 0),
+          Number(lockedInvoice.outstandingAmount || 0),
         );
-        allocatedAmount = Math.min(totalAmount, invoiceOutstanding);
+        const availableInvoiceCapacity = Math.max(
+          0,
+          invoiceOutstanding - allocatedByOtherCreditNotes,
+        );
+        allocatedAmount = Math.min(totalAmount, availableInvoiceCapacity);
         if (allocatedAmount > 0) {
           await tx.insert(creditNoteAllocations).values({
             creditNoteId: created.id,
-            invoiceId: selectedInvoice.id,
+            invoiceId: lockedInvoice.id,
             allocatedAmount: allocatedAmount.toFixed(2),
             createdBy: user.id,
           });
@@ -644,6 +698,7 @@ export async function saveCreditNoteAllocation(_prevState, formData) {
             isNull(creditNotes.deletedAt),
           ),
         )
+        .for("update")
         .limit(1);
 
       if (!note) throw new Error("NOTE_NOT_FOUND");
@@ -666,6 +721,7 @@ export async function saveCreditNoteAllocation(_prevState, formData) {
             isNull(invoices.deletedAt),
           ),
         )
+        .for("update")
         .limit(1);
 
       if (!invoice) throw new Error("INVOICE_INVALID");
@@ -822,6 +878,7 @@ export async function removeCreditNoteAllocation(_prevState, formData) {
             isNull(creditNotes.deletedAt),
           ),
         )
+        .for("update")
         .limit(1);
       if (!note) throw new Error("NOTE_NOT_FOUND");
       if (note.status === "draft") throw new Error("LEGACY_DRAFT");
