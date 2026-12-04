@@ -86,6 +86,9 @@ export default async function ClientDetailPage({ params, searchParams }) {
     totalVerifiedTds,
     totalPendingTds,
     totalTds,
+    totalAllocatedCreditNotes,
+    totalCreditNotesIssued,
+    totalUnallocatedCreditNotes,
     onAccountAmount,
     netOutstanding,
     creditBalance,
@@ -135,6 +138,15 @@ export default async function ClientDetailPage({ params, searchParams }) {
                 </div>
               </div>
 
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-600">
+                  {totalInvoices} Total Invoices
+                </span>
+                <span className="inline-flex items-center rounded-full border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700">
+                  {overdueInvoices} Overdue
+                </span>
+              </div>
+
               {client.address && (
                 <p className="mt-3 max-w-2xl text-sm text-zinc-500">
                   {client.address}
@@ -174,152 +186,147 @@ export default async function ClientDetailPage({ params, searchParams }) {
         </div>
 
         {/* ===================================== */}
-        {/* SUMMARY CARDS */}
+        {/* FINANCIAL SUMMARY CARDS */}
         {/* ===================================== */}
 
-        <div className="overflow-x-auto [scrollbar-width:none]">
-          <div className="grid grid-cols-9 min-w-[760px] gap-1.5 sm:gap-2">
-            {/* 1. Total Invoices */}
-            <div className="rounded-xl border border-zinc-200/90 bg-white p-2 sm:p-2.5 shadow-2xs min-w-0 flex flex-col justify-between">
-              <p
-                className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-zinc-500 truncate"
-                title="Total Invoices"
-              >
-                Total Invoices
-              </p>
-              <h2 className="mt-1 text-xs sm:text-sm font-bold tracking-tight text-zinc-800 truncate">
-                {totalInvoices}
-              </h2>
-            </div>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+          {/* Invoice Amount */}
+          <div className="min-w-0 rounded-xl border border-zinc-200 bg-white p-3 shadow-2xs">
+            <p
+              className="truncate text-[11px] font-semibold uppercase tracking-wide text-zinc-500"
+              title="Invoice Amount"
+            >
+              Invoice Amount
+            </p>
+            <h2
+              className="mt-1 truncate text-base font-bold text-zinc-800"
+              title={formatCurrency(totalAmount)}
+            >
+              {formatCurrency(totalAmount)}
+            </h2>
+          </div>
 
-            {/* 2. Invoice Amount */}
-            <div className="rounded-xl border border-zinc-200/90 bg-white p-2 sm:p-2.5 shadow-2xs min-w-0 flex flex-col justify-between">
-              <p
-                className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-zinc-500 truncate"
-                title="Invoice Amount"
-              >
-                Invoice Amount
-              </p>
-              <h2
-                className="mt-1 text-xs sm:text-sm font-bold tracking-tight text-zinc-800 truncate"
-                title={formatCurrency(totalAmount)}
-              >
-                {formatCurrency(totalAmount)}
-              </h2>
-            </div>
+          {/* Net Receivable */}
+          <div className="min-w-0 rounded-xl border border-zinc-200 bg-white p-3 shadow-2xs">
+            <p
+              className="truncate text-[11px] font-semibold uppercase tracking-wide text-zinc-500"
+              title="Net Receivable"
+            >
+              Net Receivable
+            </p>
+            <h2
+              className="mt-1 truncate text-base font-bold text-blue-600"
+              title={formatCurrency(totalNetPayable)}
+            >
+              {formatCurrency(totalNetPayable)}
+            </h2>
+          </div>
 
-            {/* 3. Net Receivable */}
-            <div className="rounded-xl border border-zinc-200/90 bg-white p-2 sm:p-2.5 shadow-2xs min-w-0 flex flex-col justify-between">
-              <p
-                className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-zinc-500 truncate"
-                title="Net Receivable"
-              >
-                Net Receivable
-              </p>
-              <h2
-                className="mt-1 text-xs sm:text-sm font-bold tracking-tight text-blue-600 truncate"
-                title={formatCurrency(totalNetPayable)}
-              >
-                {formatCurrency(totalNetPayable)}
-              </h2>
-            </div>
+          {/* Payments Received */}
+          <div className="min-w-0 rounded-xl border border-zinc-200 bg-white p-3 shadow-2xs">
+            <p
+              className="truncate text-[11px] font-semibold uppercase tracking-wide text-zinc-500"
+              title="Payments Received"
+            >
+              Received
+            </p>
+            <h2
+              className="mt-1 truncate text-base font-bold text-emerald-600"
+              title={formatCurrency(paymentsReceived)}
+            >
+              {formatCurrency(paymentsReceived)}
+            </h2>
+          </div>
 
-            {/* 4. Payments Received */}
-            <div className="rounded-xl border border-zinc-200/90 bg-white p-2 sm:p-2.5 shadow-2xs min-w-0 flex flex-col justify-between">
-              <p
-                className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-zinc-500 truncate"
-                title="Received"
-              >
-                Received
-              </p>
-              <h2
-                className="mt-1 text-xs sm:text-sm font-bold tracking-tight text-emerald-600 truncate"
-                title={formatCurrency(paymentsReceived)}
-              >
-                {formatCurrency(paymentsReceived)}
-              </h2>
-            </div>
+          {/* Outstanding */}
+          <div className="min-w-0 rounded-xl border border-zinc-200 bg-white p-3 shadow-2xs">
+            <p
+              className="truncate text-[11px] font-semibold uppercase tracking-wide text-zinc-500"
+              title="Client Net Outstanding"
+            >
+              Outstanding
+            </p>
+            <h2
+              className={`mt-1 truncate text-base font-bold ${netOutstanding > 0 ? "text-orange-600" : "text-emerald-600"}`}
+              title={formatCurrency(netOutstanding)}
+            >
+              {formatCurrency(netOutstanding)}
+            </h2>
+          </div>
 
-            {/* 5. Verified TDS */}
-            <div className="rounded-xl border border-zinc-200/90 bg-white p-2 sm:p-2.5 shadow-2xs min-w-0 flex flex-col justify-between">
-              <p
-                className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-zinc-500 truncate"
-                title="Verified TDS"
-              >
-                Verified TDS
-              </p>
-              <h2
-                className="mt-1 text-xs sm:text-sm font-bold tracking-tight text-emerald-700 truncate"
-                title={formatCurrency(totalVerifiedTds || 0)}
-              >
-                {formatCurrency(totalVerifiedTds || 0)}
-              </h2>
+          {/* TDS Summary */}
+          <div className="min-w-0 rounded-xl border border-zinc-200 bg-white p-3 shadow-2xs">
+            <p className="truncate text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
+              TDS Summary
+            </p>
+            <div className="mt-2 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] text-zinc-500">Verified</span>
+                <span className="truncate text-sm font-bold text-emerald-700">
+                  {formatCurrency(totalVerifiedTds || 0)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] text-zinc-500">Pending</span>
+                <span className="truncate text-sm font-bold text-amber-600">
+                  {formatCurrency(totalPendingTds || 0)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2 border-t border-zinc-100 pt-1.5">
+                <span className="text-[11px] font-medium text-zinc-600">
+                  Total TDS
+                </span>
+                <span className="truncate text-sm font-bold text-zinc-800">
+                  {formatCurrency(totalTds || 0)}
+                </span>
+              </div>
             </div>
+          </div>
 
-            {/* 6. Pending TDS */}
-            <div className="rounded-xl border border-zinc-200/90 bg-white p-2 sm:p-2.5 shadow-2xs min-w-0 flex flex-col justify-between">
-              <p
-                className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-zinc-500 truncate"
-                title="Pending TDS"
-              >
-                Pending TDS
-              </p>
-              <h2
-                className="mt-1 text-xs sm:text-sm font-bold tracking-tight text-amber-600 truncate"
-                title={formatCurrency(totalPendingTds || 0)}
-              >
-                {formatCurrency(totalPendingTds || 0)}
-              </h2>
+          {/* Credit Notes Issued */}
+          <div className="min-w-0 rounded-xl border border-violet-200 bg-white p-3 shadow-2xs">
+            <p
+              className="truncate text-[11px] font-semibold uppercase tracking-wide text-zinc-500"
+              title="Credit Notes Issued"
+            >
+              Credit Notes Issued
+            </p>
+            <h2
+              className="mt-1 truncate text-base font-bold text-violet-700"
+              title={formatCurrency(totalCreditNotesIssued || 0)}
+            >
+              {formatCurrency(totalCreditNotesIssued || 0)}
+            </h2>
+            <div className="mt-2 space-y-1 border-t border-zinc-100 pt-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] text-zinc-500">Allocated</span>
+                <span className="truncate text-xs font-semibold text-zinc-700">
+                  {formatCurrency(totalAllocatedCreditNotes || 0)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] text-zinc-500">Unallocated</span>
+                <span className="truncate text-xs font-semibold text-zinc-700">
+                  {formatCurrency(totalUnallocatedCreditNotes || 0)}
+                </span>
+              </div>
             </div>
+          </div>
 
-            {/* 7. Net Outstanding */}
-            <div className="rounded-xl border border-zinc-200/90 bg-white p-2 sm:p-2.5 shadow-2xs min-w-0 flex flex-col justify-between">
-              <p
-                className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-zinc-500 truncate"
-                title="Outstanding"
-              >
-                Outstanding
-              </p>
-              <h2
-                className={`mt-1 text-xs sm:text-sm font-bold tracking-tight truncate ${
-                  netOutstanding > 0 ? "text-orange-600" : "text-emerald-600"
-                }`}
-                title={formatCurrency(netOutstanding)}
-              >
-                {formatCurrency(netOutstanding)}
-              </h2>
-            </div>
-
-            {/* 8. Credit Balance */}
-            <div className="rounded-xl border border-zinc-200/90 bg-white p-2 sm:p-2.5 shadow-2xs flex flex-col justify-between">
-              <p
-                className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-zinc-500 truncate"
-                title="Credit Balance"
-              >
-                Credit Balance
-              </p>
-              <h2
-                className={`mt-1 text-xs sm:text-sm font-bold tracking-tight truncate ${
-                  creditBalance > 0 ? "text-violet-600" : "text-zinc-500"
-                }`}
-                title={formatCurrency(creditBalance)}
-              >
-                {formatCurrency(creditBalance)}
-              </h2>
-            </div>
-
-            {/* 9. Overdue */}
-            <div className="rounded-xl border border-zinc-200/90 bg-white p-2 sm:p-2.5 shadow-2xs min-w-0 flex flex-col justify-between">
-              <p
-                className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-zinc-500 truncate"
-                title="Overdue"
-              >
-                Overdue
-              </p>
-              <h2 className="mt-1 text-xs sm:text-sm font-bold tracking-tight text-red-500 truncate">
-                {overdueInvoices}
-              </h2>
-            </div>
+          {/* Credit Balance */}
+          <div className="min-w-0 rounded-xl border border-zinc-200 bg-white p-3 shadow-2xs">
+            <p
+              className="truncate text-[11px] font-semibold uppercase tracking-wide text-zinc-500"
+              title="Credit Balance"
+            >
+              Credit Balance
+            </p>
+            <h2
+              className={`mt-1 truncate text-base font-bold ${creditBalance > 0 ? "text-violet-600" : "text-zinc-500"}`}
+              title={formatCurrency(creditBalance)}
+            >
+              {formatCurrency(creditBalance)}
+            </h2>
           </div>
         </div>
 

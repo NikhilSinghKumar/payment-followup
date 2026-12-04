@@ -84,6 +84,8 @@ export function calculateClientSummary(invoices, paymentsReceived = 0) {
     totalPaidAmount: totalAllocated,
     totalAllocated,
     totalAllocatedCreditNotes,
+    totalCreditNotesIssued,
+    totalUnallocatedCreditNotes,
     totalVerifiedTds,
     totalPendingTds,
     totalTds: totalVerifiedTds + totalPendingTds,
@@ -135,6 +137,9 @@ export async function fetchClientFinancialSummary(clientId, companyId = null) {
       outstandingAmount: 0,
       overdueAmount: 0,
       overdueInvoices: 0,
+      totalCreditNotesIssued: 0,
+      totalAllocatedCreditNotes: 0,
+      totalUnallocatedCreditNotes: 0,
       normalizedInvoices: [],
     };
   }
@@ -235,7 +240,27 @@ export async function fetchClientFinancialSummary(clientId, companyId = null) {
 
   const paymentsReceived = Number(paymentSummary[0]?.paymentsReceived || 0);
 
-  // 5. Calculate Exact Summary Totals (Matching clients/[id]/page.js)
+  // 5. Summarize active (issued and non-voided) credit notes for this client.
+  const creditNoteSummary = await db
+    .select({
+      totalCreditNotesIssued:
+        sql`COALESCE(SUM(${creditNotes.totalAmount}), 0)`.mapWith(Number),
+    })
+    .from(creditNotes)
+    .where(
+      and(
+        eq(creditNotes.clientId, parsedClientId),
+        isNull(creditNotes.deletedAt),
+        sql`${creditNotes.status} NOT IN ('draft', 'void')`,
+        ...(companyId ? [eq(creditNotes.companyId, Number(companyId))] : []),
+      ),
+    );
+
+  const totalCreditNotesIssued = Number(
+    creditNoteSummary[0]?.totalCreditNotesIssued || 0,
+  );
+
+  // 6. Calculate summary totals from normalized invoice data.
   const totalInvoices = normalizedInvoiceData.length;
 
   const totalAmount = normalizedInvoiceData.reduce(
@@ -267,14 +292,6 @@ export async function fetchClientFinancialSummary(clientId, companyId = null) {
     0,
   );
 
-  const totalAllocatedCreditNotes = normalizedInvoiceData.reduce(
-    (sum, item) => sum + Number(item.creditNoteAllocatedAmount || 0),
-    0,
-  );
-
-  // Unallocated payment funds currently held on account
-  const onAccountAmount = Math.max(paymentsReceived - totalAllocated, 0);
-
   const totalVerifiedTds = normalizedInvoiceData.reduce(
     (sum, item) => sum + Number(item.verifiedTds || 0),
     0,
@@ -285,26 +302,26 @@ export async function fetchClientFinancialSummary(clientId, companyId = null) {
     0,
   );
 
-  // Net Outstanding = (Total Invoice Amount - Total Payment Received - Total Verified TDS)
-  // Per TDS management requirements: If payment is done, net outstanding is (Total Invoice Amount - total payment received - tds verified).
-  // If payment is not done, total outstanding is the net invoice amount (not net receivable/payable).
-  const netOutstanding = Math.max(
+  const totalAllocatedCreditNotes = normalizedInvoiceData.reduce(
+    (sum, item) => sum + Number(item.creditNoteAllocatedAmount || 0),
     0,
-    Number(
-      (
-        totalAmount -
-        paymentsReceived -
-        totalVerifiedTds -
-        totalAllocatedCreditNotes
-      ).toFixed(2),
-    ),
   );
 
-  // True Credit Balance = Only when client payments received + verified TDS exceed total invoice amount
-  const creditBalance = Math.max(
+  // Allocated CNs are already included in each invoice's `due` amount.
+  // Therefore only on-account payments and unallocated CNs are deducted here.
+  const totalUnallocatedCreditNotes = Math.max(
+    totalCreditNotesIssued - totalAllocatedCreditNotes,
     0,
-    Number((paymentsReceived + totalVerifiedTds - totalAmount).toFixed(2)),
   );
+
+  const onAccountAmount = Math.max(paymentsReceived - totalAllocated, 0);
+  const clientNetPosition = Number(
+    (totalOutstanding - onAccountAmount - totalUnallocatedCreditNotes).toFixed(
+      2,
+    ),
+  );
+  const netOutstanding = Math.max(clientNetPosition, 0);
+  const creditBalance = Math.max(-clientNetPosition, 0);
 
   return {
     totalInvoices,
@@ -315,6 +332,8 @@ export async function fetchClientFinancialSummary(clientId, companyId = null) {
     totalPaidAmount: totalAllocated,
     totalAllocated,
     totalAllocatedCreditNotes,
+    totalCreditNotesIssued,
+    totalUnallocatedCreditNotes,
     totalVerifiedTds,
     totalPendingTds,
     totalTds: totalVerifiedTds + totalPendingTds,
