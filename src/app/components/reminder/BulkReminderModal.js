@@ -142,7 +142,9 @@ export default function BulkReminderModal({
         const resolvedEmails = (
           Array.isArray(g.selectedEmails) && g.selectedEmails.length > 0
             ? g.selectedEmails
-            : (g.contacts?.flatMap((c) => (c.emails || []).map((e) => e.email)) || [g.clientEmail])
+            : g.contacts?.flatMap((c) =>
+                (c.emails || []).map((e) => e.email),
+              ) || [g.clientEmail]
         ).filter(Boolean);
 
         return {
@@ -520,9 +522,15 @@ export default function BulkReminderModal({
                       {clientGroups.filter((group) => {
                         const query = groupSearch.trim().toLowerCase();
                         if (!query) return true;
-                        return [group.companyName, group.companyCode, ...(group.selectedEmails || [])]
+                        return [
+                          group.companyName,
+                          group.companyCode,
+                          ...(group.selectedEmails || []),
+                        ]
                           .filter(Boolean)
-                          .some((value) => String(value).toLowerCase().includes(query));
+                          .some((value) =>
+                            String(value).toLowerCase().includes(query),
+                          );
                       }).length === 0 && (
                         <p className="rounded-xl border border-dashed border-zinc-300 px-4 py-8 text-center text-xs text-zinc-500 dark:border-zinc-700 dark:text-zinc-400">
                           No client groups match “{groupSearch}”.
@@ -548,245 +556,253 @@ export default function BulkReminderModal({
                             );
                         })
                         .map((group) => {
-                        const isExpanded = expandedClient === group.clientId;
-                        const isEnabled = group.enabled !== false;
+                          const isExpanded = expandedClient === group.clientId;
+                          const isEnabled = group.enabled !== false;
 
-                        return (
-                          <div
-                            key={group.clientId}
-                            className={`rounded-xl border transition ${
-                              isEnabled
-                                ? "border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-800/80"
-                                : "border-zinc-200 bg-zinc-50/50 opacity-60 dark:border-zinc-800 dark:bg-zinc-900"
-                            }`}
-                          >
-                            {/* Client Header Bar */}
-                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 sm:p-3.5">
-                              <div className="flex items-start sm:items-center gap-3">
-                                <input
-                                  type="checkbox"
-                                  checked={isEnabled}
-                                  onChange={() =>
-                                    toggleClientEnabled(group.clientId)
-                                  }
-                                  className="mt-0.5 sm:mt-0 h-4 w-4 rounded border-zinc-300 text-blue-600 focus:ring-blue-500"
-                                />
-                                <div>
-                                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                                    <h4 className="text-xs font-bold text-zinc-900 dark:text-zinc-100">
-                                      {group.companyName}
-                                    </h4>
-                                    <span className="text-[10px] text-zinc-400 font-medium">
-                                      ({group.companyCode})
-                                    </span>
-                                  </div>
-                                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 sm:gap-2 text-[11px] text-zinc-500">
-                                    <span>
-                                      {group.invoices.length} Invoices
-                                    </span>
-                                    <span>•</span>
-                                    <span className="font-semibold text-blue-600 dark:text-blue-400">
-                                      ₹
-                                      {Number(
-                                        group.totalDue || 0,
-                                      ).toLocaleString("en-IN")}
-                                    </span>
-                                    {group.overdueCount > 0 && (
-                                      <span className="rounded bg-red-100 px-1.5 py-0.2 text-[9px] font-bold text-red-700 dark:bg-red-950 dark:text-red-300">
-                                        {group.overdueCount} Overdue
+                          return (
+                            <div
+                              key={group.clientId}
+                              className={`rounded-xl border transition ${
+                                isEnabled
+                                  ? "border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-800/80"
+                                  : "border-zinc-200 bg-zinc-50/50 opacity-60 dark:border-zinc-800 dark:bg-zinc-900"
+                              }`}
+                            >
+                              {/* Client Header Bar */}
+                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 sm:p-3.5">
+                                <div className="flex items-start sm:items-center gap-3">
+                                  <input
+                                    type="checkbox"
+                                    checked={isEnabled}
+                                    onChange={() =>
+                                      toggleClientEnabled(group.clientId)
+                                    }
+                                    className="mt-0.5 sm:mt-0 h-4 w-4 rounded border-zinc-300 text-blue-600 focus:ring-blue-500"
+                                  />
+                                  <div>
+                                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                                      <h4 className="text-xs font-bold text-zinc-900 dark:text-zinc-100">
+                                        {group.companyName}
+                                      </h4>
+                                      <span className="text-[10px] text-zinc-400 font-medium">
+                                        ({group.companyCode})
                                       </span>
-                                    )}
+                                    </div>
+                                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5 sm:gap-2 text-[11px] text-zinc-500">
+                                      <span>
+                                        {group.invoices.length} Invoices
+                                      </span>
+                                      <span>•</span>
+                                      <span className="font-semibold text-blue-600 dark:text-blue-400">
+                                        ₹
+                                        {Number(
+                                          group.totalDue || 0,
+                                        ).toLocaleString("en-IN")}
+                                      </span>
+                                      {group.overdueCount > 0 && (
+                                        <span className="rounded bg-red-100 px-1.5 py-0.2 text-[9px] font-bold text-red-700 dark:bg-red-950 dark:text-red-300">
+                                          {group.overdueCount} Overdue
+                                        </span>
+                                      )}
+                                    </div>
                                   </div>
                                 </div>
-                              </div>
 
-                              <div className="flex items-center justify-between sm:justify-end gap-2 pl-7 sm:pl-0">
-                                <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-medium text-zinc-600 dark:bg-zinc-700 dark:text-zinc-300">
-                                  {group.selectedEmails?.length || 0}{" "}
-                                  recipient(s)
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setExpandedClient(
-                                      isExpanded ? null : group.clientId,
-                                    )
-                                  }
-                                  className="rounded p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600 dark:hover:bg-zinc-700"
-                                >
-                                  {isExpanded ? (
-                                    <ChevronUp size={16} />
-                                  ) : (
-                                    <ChevronDown size={16} />
-                                  )}
-                                </button>
-                              </div>
-                            </div>
-
-                            {/* Expanded Details */}
-                            {isExpanded && (
-                              <div className="border-t border-zinc-100 p-3.5 bg-zinc-50/50 space-y-3 dark:border-zinc-700/50 dark:bg-zinc-850">
-                                {/* Recipients Selection */}
-                                <div>
-                                  <div className="mb-1 text-[11px] font-semibold text-zinc-700 dark:text-zinc-300">
-                                    Select Recipients for this Client:
-                                  </div>
-                                  <div className="space-y-1">
-                                    {group.contacts?.length > 0 ? (
-                                      group.contacts.map((c) =>
-                                        (c.emails || []).map((em) => (
-                                          <label
-                                            key={`${c.id}-${em.id || em.email}`}
-                                            className="flex cursor-pointer items-center justify-between rounded p-1 hover:bg-white dark:hover:bg-zinc-800"
-                                          >
-                                            <div className="flex items-center gap-2">
-                                              <input
-                                                type="checkbox"
-                                                checked={group.selectedEmails?.includes(
-                                                  em.email,
-                                                )}
-                                                onChange={() =>
-                                                  toggleContactEmail(
-                                                    group.clientId,
-                                                    em.email,
-                                                  )
-                                                }
-                                                className="h-3 w-3 rounded text-blue-600"
-                                              />
-                                              <span className="text-xs text-zinc-800 dark:text-zinc-200">
-                                                {em.email}
-                                              </span>
-                                              <span className="text-[10px] text-zinc-400">
-                                                ({c.name}{" "}
-                                                {c.designation
-                                                  ? `• ${c.designation}`
-                                                  : ""}
-                                                )
-                                              </span>
-                                            </div>
-                                            {c.receivesInvoice && (
-                                              <span className="text-[9px] font-semibold text-blue-600">
-                                                Billing
-                                              </span>
-                                            )}
-                                          </label>
-                                        )),
+                                <div className="flex items-center justify-between sm:justify-end gap-2 pl-7 sm:pl-0">
+                                  <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-medium text-zinc-600 dark:bg-zinc-700 dark:text-zinc-300">
+                                    {group.selectedEmails?.length || 0}{" "}
+                                    recipient(s)
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setExpandedClient(
+                                        isExpanded ? null : group.clientId,
                                       )
+                                    }
+                                    className="rounded p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600 dark:hover:bg-zinc-700"
+                                  >
+                                    {isExpanded ? (
+                                      <ChevronUp size={16} />
                                     ) : (
-                                      <p className="text-[11px] text-zinc-400 italic">
-                                        No contacts saved for this client.
-                                      </p>
+                                      <ChevronDown size={16} />
                                     )}
-                                  </div>
-
-                                  {/* Add Custom Email */}
-                                  <div className="mt-2 flex gap-2">
-                                    <input
-                                      type="email"
-                                      placeholder="Add custom recipient email..."
-                                      value={
-                                        customEmailInputs[group.clientId] || ""
-                                      }
-                                      onChange={(e) =>
-                                        setCustomEmailInputs((prev) => ({
-                                          ...prev,
-                                          [group.clientId]: e.target.value,
-                                        }))
-                                      }
-                                      onKeyDown={(e) => {
-                                        if (e.key === "Enter") {
-                                          e.preventDefault();
-                                          handleAddCustomEmail(group.clientId);
-                                        }
-                                      }}
-                                      className="h-7 flex-1 rounded border border-zinc-200 px-2 text-xs text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
-                                    />
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        handleAddCustomEmail(group.clientId)
-                                      }
-                                      className="inline-flex h-7 items-center gap-1 rounded border border-zinc-200 bg-white px-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
-                                    >
-                                      <Plus size={11} />
-                                      <span>Add</span>
-                                    </button>
-                                  </div>
-                                </div>
-
-                                {/* Invoices included */}
-                                <div>
-                                  <div className="mb-1 text-[11px] font-semibold text-zinc-700 dark:text-zinc-300">
-                                    Included Invoices ({group.invoices.length}):
-                                  </div>
-                                  <div className="max-h-36 overflow-y-auto rounded border border-zinc-200 bg-white text-xs dark:border-zinc-700 dark:bg-zinc-900">
-                                    <table className="w-full text-left">
-                                      <thead className="bg-zinc-50 text-[10px] uppercase text-zinc-500 border-b dark:bg-zinc-800">
-                                        <tr>
-                                          <th className="p-1.5">Invoice</th>
-                                          <th className="p-1.5">Due Date</th>
-                                          <th className="p-1.5">Aging / Status</th>
-                                          <th className="p-1.5">AWBs</th>
-                                          <th className="p-1.5 text-right">
-                                            Balance
-                                          </th>
-                                        </tr>
-                                      </thead>
-                                      <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
-                                        {group.invoices.map((inv) => (
-                                          <tr key={inv.id}>
-                                            <td className="p-1.5 font-semibold">
-                                              #{inv.invoiceNumber}
-                                            </td>
-                                            <td
-                                              className={`p-1.5 ${inv.isOverdue ? "text-red-600 font-medium" : ""}`}
-                                            >
-                                              {inv.dueDate
-                                                ? new Date(
-                                                    inv.dueDate,
-                                                  ).toLocaleDateString("en-IN")
-                                                : "—"}
-                                            </td>
-                                            <td className="p-1.5 whitespace-nowrap">
-                                              <span
-                                                className={`font-semibold ${
-                                                  inv.isOverdue
-                                                    ? "text-red-600 dark:text-red-400"
-                                                    : inv.isDueToday
-                                                      ? "text-amber-600 dark:text-amber-400"
-                                                      : "text-emerald-600 dark:text-emerald-400"
-                                                }`}
-                                              >
-                                                {inv.agingStatus ||
-                                                  (inv.isOverdue
-                                                    ? `${inv.dueDays || 0}d Overdue`
-                                                    : "Current")}
-                                              </span>
-                                            </td>
-                                            <td className="p-1.5 font-mono text-[10px] text-zinc-500">
-                                              {inv.awbs?.length
-                                                ? inv.awbs
-                                                    .slice(0, 2)
-                                                    .join(", ")
-                                                : "—"}
-                                            </td>
-                                            <td className="p-1.5 text-right font-semibold">
-                                              ₹
-                                              {Number(
-                                                inv.due || 0,
-                                              ).toLocaleString("en-IN")}
-                                            </td>
-                                          </tr>
-                                        ))}
-                                      </tbody>
-                                    </table>
-                                  </div>
+                                  </button>
                                 </div>
                               </div>
-                            )}
-                          </div>
-                        );
-                      })}
+
+                              {/* Expanded Details */}
+                              {isExpanded && (
+                                <div className="border-t border-zinc-100 p-3.5 bg-zinc-50/50 space-y-3 dark:border-zinc-700/50 dark:bg-zinc-850">
+                                  {/* Recipients Selection */}
+                                  <div>
+                                    <div className="mb-1 text-[11px] font-semibold text-zinc-700 dark:text-zinc-300">
+                                      Select Recipients for this Client:
+                                    </div>
+                                    <div className="space-y-1">
+                                      {group.contacts?.length > 0 ? (
+                                        group.contacts.map((c) =>
+                                          (c.emails || []).map((em) => (
+                                            <label
+                                              key={`${c.id}-${em.id || em.email}`}
+                                              className="flex cursor-pointer items-center justify-between rounded p-1 hover:bg-white dark:hover:bg-zinc-800"
+                                            >
+                                              <div className="flex items-center gap-2">
+                                                <input
+                                                  type="checkbox"
+                                                  checked={group.selectedEmails?.includes(
+                                                    em.email,
+                                                  )}
+                                                  onChange={() =>
+                                                    toggleContactEmail(
+                                                      group.clientId,
+                                                      em.email,
+                                                    )
+                                                  }
+                                                  className="h-3 w-3 rounded text-blue-600"
+                                                />
+                                                <span className="text-xs text-zinc-800 dark:text-zinc-200">
+                                                  {em.email}
+                                                </span>
+                                                <span className="text-[10px] text-zinc-400">
+                                                  ({c.name}{" "}
+                                                  {c.designation
+                                                    ? `• ${c.designation}`
+                                                    : ""}
+                                                  )
+                                                </span>
+                                              </div>
+                                              {c.receivesInvoice && (
+                                                <span className="text-[9px] font-semibold text-blue-600">
+                                                  Billing
+                                                </span>
+                                              )}
+                                            </label>
+                                          )),
+                                        )
+                                      ) : (
+                                        <p className="text-[11px] text-zinc-400 italic">
+                                          No contacts saved for this client.
+                                        </p>
+                                      )}
+                                    </div>
+
+                                    {/* Add Custom Email */}
+                                    <div className="mt-2 flex gap-2">
+                                      <input
+                                        type="email"
+                                        placeholder="Add custom recipient email..."
+                                        value={
+                                          customEmailInputs[group.clientId] ||
+                                          ""
+                                        }
+                                        onChange={(e) =>
+                                          setCustomEmailInputs((prev) => ({
+                                            ...prev,
+                                            [group.clientId]: e.target.value,
+                                          }))
+                                        }
+                                        onKeyDown={(e) => {
+                                          if (e.key === "Enter") {
+                                            e.preventDefault();
+                                            handleAddCustomEmail(
+                                              group.clientId,
+                                            );
+                                          }
+                                        }}
+                                        className="h-7 flex-1 rounded border border-zinc-200 px-2 text-xs text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+                                      />
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          handleAddCustomEmail(group.clientId)
+                                        }
+                                        className="inline-flex h-7 items-center gap-1 rounded border border-zinc-200 bg-white px-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+                                      >
+                                        <Plus size={11} />
+                                        <span>Add</span>
+                                      </button>
+                                    </div>
+                                  </div>
+
+                                  {/* Invoices included */}
+                                  <div>
+                                    <div className="mb-1 text-[11px] font-semibold text-zinc-700 dark:text-zinc-300">
+                                      Included Invoices ({group.invoices.length}
+                                      ):
+                                    </div>
+                                    <div className="max-h-36 overflow-y-auto rounded border border-zinc-200 bg-white text-xs dark:border-zinc-700 dark:bg-zinc-900">
+                                      <table className="w-full text-left">
+                                        <thead className="bg-zinc-50 text-[10px] uppercase text-zinc-500 border-b dark:bg-zinc-800">
+                                          <tr>
+                                            <th className="p-1.5">Invoice</th>
+                                            <th className="p-1.5">Due Date</th>
+                                            <th className="p-1.5">
+                                              Aging / Status
+                                            </th>
+                                            <th className="p-1.5">AWBs</th>
+                                            <th className="p-1.5 text-right">
+                                              Balance
+                                            </th>
+                                          </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
+                                          {group.invoices.map((inv) => (
+                                            <tr key={inv.id}>
+                                              <td className="p-1.5 font-semibold">
+                                                #{inv.invoiceNumber}
+                                              </td>
+                                              <td
+                                                className={`p-1.5 ${inv.isOverdue ? "text-red-600 font-medium" : ""}`}
+                                              >
+                                                {inv.dueDate
+                                                  ? new Date(
+                                                      inv.dueDate,
+                                                    ).toLocaleDateString(
+                                                      "en-IN",
+                                                    )
+                                                  : "—"}
+                                              </td>
+                                              <td className="p-1.5 whitespace-nowrap">
+                                                <span
+                                                  className={`font-semibold ${
+                                                    inv.isOverdue
+                                                      ? "text-red-600 dark:text-red-400"
+                                                      : inv.isDueToday
+                                                        ? "text-amber-600 dark:text-amber-400"
+                                                        : "text-emerald-600 dark:text-emerald-400"
+                                                  }`}
+                                                >
+                                                  {inv.agingStatus ||
+                                                    (inv.isOverdue
+                                                      ? `${inv.dueDays || 0}d Overdue`
+                                                      : "Current")}
+                                                </span>
+                                              </td>
+                                              <td className="p-1.5 font-mono text-[10px] text-zinc-500">
+                                                {inv.awbs?.length
+                                                  ? inv.awbs
+                                                      .slice(0, 2)
+                                                      .join(", ")
+                                                  : "—"}
+                                              </td>
+                                              <td className="p-1.5 text-right font-semibold">
+                                                ₹
+                                                {Number(
+                                                  inv.due || 0,
+                                                ).toLocaleString("en-IN")}
+                                              </td>
+                                            </tr>
+                                          ))}
+                                        </tbody>
+                                      </table>
+                                    </div>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
                     </div>
                   </div>
                 </div>
@@ -853,7 +869,7 @@ export default function BulkReminderModal({
                         previewData?.company?.companyName || "PAFEX Accounts"
                       }
                       senderEmail="accounts@pafex.in"
-                      replyTo="muskan@pafex.in"
+                      replyTo="accounts@pafex.in"
                       ccEmails={[]}
                       reminderType={reminderType}
                     />

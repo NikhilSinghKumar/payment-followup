@@ -19,7 +19,7 @@ import {
  * @param {string} [options.html]
  * @param {string} [options.text]
  * @param {string|string[]} [options.from] - Custom from address or default to accounts@pafex.in
- * @param {string|string[]} [options.replyTo] - Custom reply-to address or default to muskan@pafex.in
+ * @param {string|string[]} [options.replyTo] - Custom reply-to address or default to accounts@pafex.in
  * @param {string|string[]} [options.cc] - Optional CC recipients
  * @param {string|string[]} [options.bcc]
  * @param {Array} [options.attachments]

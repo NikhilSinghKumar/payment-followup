@@ -30,7 +30,7 @@ const MOCK_DATA = {
   paymentMethod: "Bank Transfer / RTGS (UTR: HDFC892184918)",
   referenceNumber: "UTR-HDFC892184918",
   senderCompany: "PAFEX Logistics",
-  senderEmail: "muskan@pafex.in",
+  senderEmail: "accounts@pafex.in",
   senderPhone: "+91 9289901837",
   senderLogo: "/pafex_logo.png",
   totalAccountOutstanding: 125000,

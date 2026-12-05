@@ -273,7 +273,7 @@ export async function sendBulkPaymentConfirmationEmails({
       .limit(1);
 
     const senderCompany = company?.companyName || "PAFEX Logistics";
-    const senderEmail = process.env.SMTP_FROM_EMAIL || "muskan@pafex.in";
+    const senderEmail = process.env.SMTP_FROM_EMAIL || "accounts@pafex.in";
 
     let totalDispatched = 0;
     let totalFailed = 0;
@@ -455,10 +455,14 @@ export async function sendBulkPaymentConfirmationEmails({
               } else {
                 existing.isTdsVerified = false;
               }
-              const exVerifiedTds = existing.isTdsVerified ? existing.tdsSettled : 0;
+              const exVerifiedTds = existing.isTdsVerified
+                ? existing.tdsSettled
+                : 0;
               existing.remainingBalance = Math.max(
                 0,
-                existing.netPayableAmount - existing.settledAmount - exVerifiedTds,
+                existing.netPayableAmount -
+                  existing.settledAmount -
+                  exVerifiedTds,
               );
             } else {
               const remainingBalance = Number(
@@ -483,7 +487,10 @@ export async function sendBulkPaymentConfirmationEmails({
                 tdsSettled,
                 isTdsVerified: isVerified,
                 remainingBalance,
-                status: remainingBalance <= 0 && isVerified ? "paid" : inv.status || "partial",
+                status:
+                  remainingBalance <= 0 && isVerified
+                    ? "paid"
+                    : inv.status || "partial",
               });
             }
           }
@@ -531,10 +538,14 @@ export async function sendBulkPaymentConfirmationEmails({
             } else {
               existing.isTdsVerified = false;
             }
-            const exVerifiedTds = existing.isTdsVerified ? existing.tdsSettled : 0;
+            const exVerifiedTds = existing.isTdsVerified
+              ? existing.tdsSettled
+              : 0;
             existing.remainingBalance = Math.max(
               0,
-              existing.netPayableAmount - existing.settledAmount - exVerifiedTds,
+              existing.netPayableAmount -
+                existing.settledAmount -
+                exVerifiedTds,
             );
           } else {
             settledInvoicesMap.set(invId, {
@@ -549,7 +560,10 @@ export async function sendBulkPaymentConfirmationEmails({
               tdsSettled,
               isTdsVerified: isVerified,
               remainingBalance,
-              status: remainingBalance <= 0 && isVerified ? "paid" : inv.status || "partial",
+              status:
+                remainingBalance <= 0 && isVerified
+                  ? "paid"
+                  : inv.status || "partial",
             });
           }
         }
@@ -637,10 +651,7 @@ export async function sendBulkPaymentConfirmationEmails({
           (sum, inv) => sum + Number(inv.tdsSettled || 0),
           0,
         ) ||
-        clientPayments.reduce(
-          (sum, p) => sum + Number(p.tdsAmount || 0),
-          0,
-        );
+        clientPayments.reduce((sum, p) => sum + Number(p.tdsAmount || 0), 0);
 
       const invoicesWithTds = settledInvoices.filter(
         (i) => Number(i.tdsSettled || 0) > 0,
