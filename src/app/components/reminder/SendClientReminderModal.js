@@ -597,9 +597,11 @@ export default function SendClientReminderModal({
                               : `Statement of Outstanding Invoices (${invoices.length} Invoices) | ${client?.companyName || ""}`)
                         }
                         recipientEmails={selectedEmails}
-                        senderCompany={company?.companyName || "PAFEX Accounts"}
+                        senderCompany={
+                          company?.companyName || "PAFEX Accounts"
+                        }
                         senderEmail="accounts@pafex.in"
-                        replyTo="accounts@pafex.in"
+                        replyTo="muskan@pafex.in"
                         ccEmails={[]}
                         reminderType={reminderType}
                       />

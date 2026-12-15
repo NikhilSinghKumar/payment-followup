@@ -22,7 +22,7 @@ export default function LiveEmailModalPreview({
   ccEmails = [],
   senderCompany = "PAFEX Accounts",
   senderEmail = "accounts@pafex.in",
-  replyTo = "accounts@pafex.in",
+  replyTo = "muskan@pafex.in",
   reminderType = "OVERDUE",
 }) {
   const [deviceMode, setDeviceMode] = useState("desktop"); // desktop | mobile

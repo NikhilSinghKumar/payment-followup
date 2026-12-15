@@ -8,6 +8,7 @@ export const DEFAULT_FROM = {
 };
 
 export const DEFAULT_REPLY_TO =
-  process.env.SMTP_REPLY_TO || "accounts@pafex.in";
+  process.env.SMTP_REPLY_TO || "muskan@pafex.in";
 
 export const DEFAULT_CC = process.env.SMTP_DEFAULT_CC || null;
+
